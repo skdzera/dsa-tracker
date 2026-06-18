@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DSA Grind Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f14;--surface:#13161e;--surface2:#1a1e28;--surface3:#21273a;
+  --border:#252b3b;--accent:#6366f1;--accent-dim:rgba(99,102,241,0.15);
+  --text:#e8eaf0;--text2:#7e8a9a;--text3:#4a5568;
+  --green:#22c55e;--amber:#f59e0b;--red:#ef4444;
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased}
+.app{display:flex;height:100vh;overflow:hidden}
+
+/* Sidebar */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;width:260px;flex-shrink:0;transition:width .25s ease;overflow:hidden}
+.sidebar.collapsed{width:52px}
+.sidebar-header{display:flex;align-items:center;justify-content:space-between;padding:16px 12px;border-bottom:1px solid var(--border);min-height:56px}
+.logo{display:flex;align-items:center;gap:8px;overflow:hidden}
+.logo-icon{font-size:20px;color:var(--accent);flex-shrink:0}
+.logo-text{font-family:var(--mono);font-weight:700;font-size:15px;white-space:nowrap}
+.toggle-btn{background:none;border:1px solid var(--border);color:var(--text2);width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:13px;flex-shrink:0}
+.toggle-btn:hover{color:var(--text);background:var(--surface3)}
+
+.overall-progress{padding:14px 16px;border-bottom:1px solid var(--border)}
+.prog-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.prog-pct{color:var(--accent);font-weight:600}
+.prog-track{height:4px;background:var(--surface3);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--accent),#818cf8);border-radius:99px;transition:width .4s}
+.prog-counts{margin-top:5px;font-size:11px;color:var(--text3);font-family:var(--mono)}
+
+.pattern-nav{flex:1;overflow-y:auto;padding:8px 6px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.pat-btn{width:100%;background:none;border:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;color:var(--text2);font-size:12.5px;font-family:var(--sans);text-align:left;transition:background .12s,color .12s;margin-bottom:1px;min-height:36px;position:relative}
+.pat-btn:hover{background:var(--surface2);color:var(--text)}
+.pat-btn.active{background:var(--accent-dim);color:var(--text)}
+.pat-btn.active .pat-ico{color:var(--accent)}
+.pat-ico{font-size:14px;flex-shrink:0;width:20px;text-align:center;font-family:var(--mono)}
+.pat-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pat-cnt{font-family:var(--mono);font-size:10.5px;color:var(--text3);flex-shrink:0}
+.pat-btn.active .pat-cnt{color:var(--accent)}
+.mini-bar{position:absolute;bottom:0;left:8px;right:8px;height:2px;background:var(--surface3);border-radius:99px;overflow:hidden}
+.mini-fill{height:100%;background:var(--accent);border-radius:99px}
+
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.main-header{padding:20px 28px 16px;border-bottom:1px solid var(--border);background:var(--surface)}
+.page-title{font-family:var(--mono);font-size:18px;font-weight:700;letter-spacing:-.4px;margin-bottom:14px}
+.page-title span{font-size:13px;color:var(--text3);font-weight:400}
+.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.search-wrap{position:relative;display:flex;align-items:center}
+.search-ico{position:absolute;left:10px;color:var(--text3);pointer-events:none}
+.search-input{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px 7px 28px;color:var(--text);font-size:13px;font-family:var(--sans);width:220px;outline:none;transition:border-color .15s}
+.search-input::placeholder{color:var(--text3)}
+.search-input:focus{border-color:var(--accent)}
+.filters{display:flex;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:3px}
+.f-btn{padding:5px 11px;border-radius:6px;border:none;background:none;cursor:pointer;font-size:12px;color:var(--text2);font-weight:500;font-family:var(--sans);transition:background .12s,color .12s}
+.f-btn:hover{color:var(--text)}
+.f-btn.active{background:var(--surface3);color:var(--text)}
+.f-btn.active.f-easy{color:var(--green)}
+.f-btn.active.f-medium{color:var(--amber)}
+.f-btn.active.f-hard{color:var(--red)}
+.f-btn.active.f-done{color:var(--accent)}
+
+.problems-list{flex:1;overflow-y:auto;padding:12px 28px 24px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.prob-row{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;margin-bottom:4px;border:1px solid transparent;transition:background .12s}
+.prob-row:hover{background:var(--surface2);border-color:var(--border)}
+.prob-row.done{opacity:.55}
+.prob-left{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.row-num{font-family:var(--mono);font-size:11px;color:var(--text3);width:24px;text-align:right;flex-shrink:0}
+.check-btn{width:20px;height:20px;border-radius:5px;border:1.5px solid var(--border);background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--green);flex-shrink:0;transition:border-color .12s,background .12s}
+.check-btn:hover{border-color:var(--green)}
+.check-btn.checked{background:rgba(34,197,94,.15);border-color:var(--green)}
+.prob-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.prob-title{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prob-title.done-txt{text-decoration:line-through;color:var(--text3)}
+.prob-pat{font-size:10.5px;color:var(--text3);font-family:var(--mono)}
+.prob-right{display:flex;align-items:center;gap:12px;flex-shrink:0;margin-left:12px}
+.diff{font-size:11.5px;font-weight:600;font-family:var(--mono);min-width:52px;text-align:right}
+.links{display:flex;gap:5px}
+.lc-link{display:inline-flex;align-items:center;gap:3px;padding:4px 8px;border-radius:5px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);text-decoration:none;font-size:11px;font-family:var(--mono);font-weight:500;transition:color .12s,border-color .12s,background .12s}
+.lc-link:hover{color:var(--accent);border-color:rgba(99,102,241,.4);background:var(--accent-dim)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:80px 20px;color:var(--text3)}
+.empty span{font-size:36px}
+.empty button{padding:7px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text2);cursor:pointer;font-family:var(--sans)}
+.empty button:hover{color:var(--text);border-color:var(--accent)}
+
+.sidebar.collapsed .logo-text,.sidebar.collapsed .pat-name,.sidebar.collapsed .pat-cnt,.sidebar.collapsed .mini-bar,.sidebar.collapsed .overall-progress{display:none}
+.sidebar.collapsed .pat-btn{justify-content:center;padding:8px 0}
+
+@media(max-width:700px){
+  .sidebar{width:200px}
+  .sidebar.collapsed{width:44px}
+  .main-header{padding:14px 16px 12px}
+  .problems-list{padding:8px 12px 20px}
+  .controls{flex-direction:column;align-items:flex-start}
+  .search-input{width:100%}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">
+        <span class="logo-icon">◈</span>
+        <span class="logo-text">DSA Grind</span>
+      </div>
+      <button class="toggle-btn" onclick="toggleSidebar()">←</button>
+    </div>
+    <div class="overall-progress">
+      <div class="prog-label"><span>Overall</span><span class="prog-pct" id="pct">0%</span></div>
+      <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      <div class="prog-counts" id="prog-counts">0 / 0 solved</div>
+    </div>
+    <nav class="pattern-nav" id="pattern-nav"></nav>
+  </aside>
+
+  <main class="main">
+    <header class="main-header">
+      <div class="page-title" id="page-title">All Problems <span id="prob-count"></span></div>
+      <div class="controls">
+        <div class="search-wrap">
+          <span class="search-ico">⌕</span>
+          <input type="text" class="search-input" placeholder="Search problems..." id="search-input" oninput="render()"/>
+        </div>
+        <div class="filters" id="filters"></div>
+      </div>
+    </header>
+    <div class="problems-list" id="problems-list"></div>
+  </main>
+</div>
+
+<script>
+const DATA = [
+  { pattern:"Two Pointers", icon:"⟺", problems:[
+    {id:"tp1",title:"Pair with Target Sum",diff:"easy",links:["https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/description/"]},
+    {id:"tp2",title:"Rearrange 0s and 1s",diff:"easy",links:["https://www.geeksforgeeks.org/problems/segregate-0s-and-1s5106/1"]},
+    {id:"tp3",title:"Remove Duplicates",diff:"easy",links:["https://leetcode.com/problems/remove-duplicates-from-sorted-list/","https://leetcode.com/problems/remove-duplicates-from-sorted-array/description/","https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/"]},
+    {id:"tp4",title:"Squaring a Sorted Array",diff:"easy",links:["https://leetcode.com/problems/squares-of-a-sorted-array/"]},
+    {id:"tp5",title:"Triplet Sum to Zero",diff:"medium",links:["https://leetcode.com/problems/3sum/"]},
+    {id:"tp6",title:"Triplet Sum Close to Target",diff:"medium",links:["https://leetcode.com/problems/3sum-closest/"]},
+    {id:"tp7",title:"Triplets with Smaller Sum",diff:"medium",links:["https://www.geeksforgeeks.org/problems/count-triplets-with-sum-smaller-than-x5549/1"]},
+    {id:"tp8",title:"Subarrays with Product Less than Target",diff:"medium",links:["https://leetcode.com/problems/subarray-product-less-than-k/"]},
+    {id:"tp9",title:"Dutch National Flag Problem",diff:"medium",links:["https://leetcode.com/problems/sort-colors/description/"]},
+    {id:"tp10",title:"Quadruple Sum to Target",diff:"medium",links:["https://leetcode.com/problems/4sum/"]},
+    {id:"tp11",title:"Comparing Strings with Backspaces",diff:"medium",links:["https://leetcode.com/problems/backspace-string-compare/"]},
+    {id:"tp12",title:"Minimum Window Sort",diff:"medium",links:["https://leetcode.com/problems/shortest-unsorted-continuous-subarray/"]},
+  ]},
+  { pattern:"Fast & Slow Pointers", icon:"⚡", problems:[
+    {id:"fsp1",title:"LinkedList Cycle",diff:"easy",links:["https://leetcode.com/problems/linked-list-cycle/"]},
+    {id:"fsp2",title:"Start of LinkedList Cycle",diff:"medium",links:["https://leetcode.com/problems/linked-list-cycle-ii/"]},
+    {id:"fsp3",title:"Happy Number",diff:"medium",links:["https://leetcode.com/problems/happy-number/"]},
+    {id:"fsp4",title:"Find Duplicate Number",diff:"medium",links:["https://leetcode.com/problems/find-the-duplicate-number/description/"]},
+    {id:"fsp5",title:"Middle of the LinkedList",diff:"easy",links:["https://leetcode.com/problems/middle-of-the-linked-list/"]},
+    {id:"fsp6",title:"Palindrome LinkedList",diff:"medium",links:["https://leetcode.com/problems/palindrome-linked-list/"]},
+    {id:"fsp7",title:"Rearrange a LinkedList",diff:"medium",links:["https://leetcode.com/problems/reorder-list/"]},
+    {id:"fsp8",title:"Cycle in a Circular Array",diff:"hard",links:["https://leetcode.com/problems/circular-array-loop/"]},
+  ]},
+  { pattern:"Sliding Window", icon:"▬", problems:[
+    {id:"sw1",title:"Maximum Sum Subarray of Size K",diff:"easy",links:["https://www.geeksforgeeks.org/problems/max-sum-subarray-of-size-k5313/1"]},
+    {id:"sw2",title:"Smallest Subarray with Given Sum",diff:"easy",links:["https://leetcode.com/problems/minimum-size-subarray-sum/"]},
+    {id:"sw3",title:"Longest Substring with K Distinct Characters",diff:"medium",links:["https://www.geeksforgeeks.org/problems/longest-k-unique-characters-substring0853/1"]},
+    {id:"sw4",title:"Fruits into Baskets",diff:"medium",links:["https://leetcode.com/problems/fruit-into-baskets/"]},
+    {id:"sw5",title:"No-repeat Substring",diff:"hard",links:["https://leetcode.com/problems/longest-substring-without-repeating-characters/"]},
+    {id:"sw6",title:"Longest Substring after Replacement",diff:"hard",links:["https://leetcode.com/problems/longest-repeating-character-replacement/"]},
+    {id:"sw7",title:"Longest Subarray with Ones after Replacement",diff:"hard",links:["https://leetcode.com/problems/max-consecutive-ones-iii/"]},
+    {id:"sw8",title:"Minimum Window Substring",diff:"hard",links:["https://leetcode.com/problems/minimum-window-substring/description/"]},
+    {id:"sw9",title:"Permutation in a String",diff:"hard",links:["https://leetcode.com/problems/permutation-in-string/"]},
+    {id:"sw10",title:"String Anagrams",diff:"hard",links:["https://leetcode.com/problems/find-all-anagrams-in-a-string/"]},
+    {id:"sw11",title:"Words Concatenation",diff:"hard",links:["https://leetcode.com/problems/substring-with-concatenation-of-all-words/"]},
+  ]},
+  { pattern:"Kadane's Algorithm", icon:"∑", problems:[
+    {id:"ka1",title:"Maximum Subarray Sum",diff:"easy",links:["https://leetcode.com/problems/maximum-subarray/"]},
+    {id:"ka2",title:"Minimum Subarray Sum",diff:"easy",links:["https://www.geeksforgeeks.org/problems/smallest-sum-contiguous-subarray/1"]},
+    {id:"ka3",title:"Maximum Product Subarray",diff:"medium",links:["https://leetcode.com/problems/maximum-product-subarray/"]},
+    {id:"ka4",title:"Maximum Subarray Sum with One Deletion",diff:"medium",links:["https://leetcode.com/problems/maximum-subarray-sum-with-one-deletion/description/"]},
+    {id:"ka5",title:"Maximum Absolute Sum of Any Subarray",diff:"medium",links:["https://leetcode.com/problems/maximum-absolute-sum-of-any-subarray/"]},
+    {id:"ka6",title:"Maximum Sum Circular Subarray",diff:"medium",links:["https://leetcode.com/problems/maximum-sum-circular-subarray/"]},
+  ]},
+  { pattern:"Prefix Sum", icon:"Σ", problems:[
+    {id:"ps1",title:"Subarray Sum Equals K",diff:"easy",links:["https://leetcode.com/problems/subarray-sum-equals-k/description/"]},
+    {id:"ps2",title:"Find Pivot Index",diff:"easy",links:["https://leetcode.com/problems/find-pivot-index/description/"]},
+    {id:"ps3",title:"Subarray Sums Divisible by K",diff:"medium",links:["https://leetcode.com/problems/subarray-sums-divisible-by-k/description/"]},
+    {id:"ps4",title:"Contiguous Array",diff:"medium",links:["https://leetcode.com/problems/contiguous-array/description/"]},
+    {id:"ps5",title:"Shortest Subarray with Sum at Least K",diff:"hard",links:["https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/description/"]},
+    {id:"ps6",title:"Count Range Sum",diff:"hard",links:["https://leetcode.com/problems/count-of-range-sum/description/"]},
+  ]},
+  { pattern:"Merge Intervals", icon:"⊕", problems:[
+    {id:"mi1",title:"Merge Intervals",diff:"medium",links:["https://leetcode.com/problems/merge-intervals/description/"]},
+    {id:"mi2",title:"Insert Interval",diff:"medium",links:["https://leetcode.com/problems/insert-interval/"]},
+    {id:"mi3",title:"Intervals Intersection",diff:"medium",links:["https://leetcode.com/problems/interval-list-intersections/description/"]},
+    {id:"mi4",title:"Overlapping Intervals",diff:"medium",links:["https://www.geeksforgeeks.org/check-if-any-two-intervals-overlap-among-a-given-set-of-intervals/"]},
+    {id:"mi5",title:"Minimum Meeting Rooms",diff:"hard",links:["https://www.geeksforgeeks.org/problems/attend-all-meetings-ii/1"]},
+    {id:"mi6",title:"Maximum CPU Load",diff:"hard",links:["https://www.geeksforgeeks.org/maximum-cpu-load-from-the-given-list-of-jobs/"]},
+    {id:"mi7",title:"Employee Free Time",diff:"hard",links:["https://www.codertrain.co/employee-free-time"]},
+  ]},
+  { pattern:"LinkedList Reversal", icon:"↺", problems:[
+    {id:"rl1",title:"Reverse a LinkedList",diff:"easy",links:["https://leetcode.com/problems/reverse-linked-list/"]},
+    {id:"rl2",title:"Reverse a Sub-list",diff:"medium",links:["https://leetcode.com/problems/reverse-linked-list-ii/"]},
+    {id:"rl3",title:"Reverse List in Pairs",diff:"medium",links:["https://leetcode.com/problems/swap-nodes-in-pairs/description/"]},
+    {id:"rl4",title:"Reverse every K-element Sub-list",diff:"hard",links:["https://leetcode.com/problems/reverse-nodes-in-k-group/"]},
+    {id:"rl5",title:"Reverse Nodes in Even Length Groups",diff:"hard",links:["https://leetcode.com/problems/reverse-nodes-in-even-length-groups/description/"]},
+    {id:"rl6",title:"Rotate a LinkedList",diff:"medium",links:["https://leetcode.com/problems/rotate-list/"]},
+  ]},
+  { pattern:"Stack", icon:"⊢", problems:[
+    {id:"st1",title:"Remove Adjacent Duplicates",diff:"easy",links:["https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string/description/"]},
+    {id:"st2",title:"Balanced Parentheses",diff:"easy",links:["https://leetcode.com/problems/valid-parentheses/description/"]},
+    {id:"st3",title:"Next Greater Element",diff:"easy",links:["https://leetcode.com/problems/next-greater-element-ii/description/"]},
+    {id:"st4",title:"Daily Temperatures",diff:"easy",links:["https://leetcode.com/problems/daily-temperatures/"]},
+    {id:"st5",title:"Remove Nodes From Linked List",diff:"easy",links:["https://leetcode.com/problems/remove-nodes-from-linked-list/"]},
+    {id:"st6",title:"Remove All Adjacent Duplicates II",diff:"medium",links:["https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/"]},
+    {id:"st7",title:"Simplify Path",diff:"medium",links:["https://leetcode.com/problems/simplify-path/"]},
+    {id:"st8",title:"Remove K Digits",diff:"hard",links:["https://leetcode.com/problems/remove-k-digits/"]},
+  ]},
+  { pattern:"Hash Maps", icon:"#", problems:[
+    {id:"hm1",title:"First Non-repeating Character",diff:"easy",links:["https://leetcode.com/problems/first-unique-character-in-a-string/"]},
+    {id:"hm2",title:"Maximum Number of Balloons",diff:"easy",links:["https://leetcode.com/problems/maximum-number-of-balloons/"]},
+    {id:"hm3",title:"Longest Palindrome",diff:"easy",links:["https://leetcode.com/problems/longest-palindrome/"]},
+    {id:"hm4",title:"Ransom Note",diff:"easy",links:["https://leetcode.com/problems/ransom-note/"]},
+  ]},
+  { pattern:"Binary Search", icon:"⌕", problems:[
+    {id:"bs1",title:"Binary Search Basic",diff:"easy",links:["https://leetcode.com/problems/binary-search/"]},
+    {id:"bs2",title:"Upper Bound / Ceiling",diff:"easy",links:["https://www.geeksforgeeks.org/problems/ceil-in-a-sorted-array/1"]},
+    {id:"bs3",title:"First and Last Position",diff:"medium",links:["https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/"]},
+    {id:"bs4",title:"Count Number of Occurrences",diff:"easy",links:["https://www.geeksforgeeks.org/problems/number-of-occurrence2259/1"]},
+    {id:"bs5",title:"Search in Infinite Sorted Array",diff:"medium",links:["https://www.geeksforgeeks.org/find-position-element-sorted-array-infinite-numbers/"]},
+    {id:"bs6",title:"Peak Index in Mountain",diff:"easy",links:["https://leetcode.com/problems/peak-index-in-a-mountain-array/"]},
+    {id:"bs7",title:"Find Peak Element",diff:"medium",links:["https://leetcode.com/problems/find-peak-element/"]},
+    {id:"bs8",title:"Find Minimum in Rotated Sorted Array",diff:"medium",links:["https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/"]},
+    {id:"bs9",title:"Find Number of Rotations",diff:"easy",links:["https://www.geeksforgeeks.org/problems/rotation4723/1"]},
+    {id:"bs10",title:"Search in Rotated Sorted Array",diff:"medium",links:["https://leetcode.com/problems/search-in-rotated-sorted-array/description/"]},
+    {id:"bs11",title:"Koko Eating Bananas",diff:"medium",links:["https://leetcode.com/problems/koko-eating-bananas/"]},
+    {id:"bs12",title:"Min Days to Make M Bouquets",diff:"medium",links:["https://leetcode.com/problems/minimum-number-of-days-to-make-m-bouquets/"]},
+    {id:"bs13",title:"Aggressive Cows",diff:"medium",links:["https://www.geeksforgeeks.org/problems/aggressive-cows/1"]},
+    {id:"bs14",title:"H-Index II",diff:"medium",links:["https://leetcode.com/problems/h-index-ii/description/"]},
+    {id:"bs15",title:"Max Candies to K Children",diff:"medium",links:["https://leetcode.com/problems/maximum-candies-allocated-to-k-children/description/"]},
+    {id:"bs16",title:"Capacity to Ship Packages in D Days",diff:"medium",links:["https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/description/"]},
+    {id:"bs17",title:"Book Allocation Problem",diff:"hard",links:["https://www.geeksforgeeks.org/problems/allocate-minimum-number-of-pages0937/1"]},
+    {id:"bs18",title:"Split Array Largest Sum",diff:"hard",links:["https://leetcode.com/problems/split-array-largest-sum/description/"]},
+    {id:"bs19",title:"Search 2D Matrix",diff:"medium",links:["https://leetcode.com/problems/search-a-2d-matrix/"]},
+    {id:"bs20",title:"Search 2D Matrix II",diff:"hard",links:["https://leetcode.com/problems/search-a-2d-matrix-ii/description/"]},
+    {id:"bs21",title:"Kth Smallest in Sorted Matrix",diff:"medium",links:["https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/description/"]},
+    {id:"bs22",title:"Kth Smallest in Multiplication Matrix",diff:"hard",links:["https://leetcode.com/problems/kth-smallest-number-in-multiplication-table/description/"]},
+    {id:"bs23",title:"Median of 2 Sorted Arrays",diff:"hard",links:["https://leetcode.com/problems/median-of-two-sorted-arrays/"]},
+  ]},
+  { pattern:"Heap", icon:"△", problems:[
+    {id:"hp1",title:"Kth Smallest Element",diff:"medium",links:["https://www.geeksforgeeks.org/problems/kth-smallest-element5635/1"]},
+    {id:"hp2",title:"Kth Largest Element",diff:"medium",links:["https://leetcode.com/problems/kth-largest-element-in-an-array/description/"]},
+    {id:"hp3",title:"Top K Frequent Elements",diff:"medium",links:["https://leetcode.com/problems/top-k-frequent-elements/description/"]},
+    {id:"hp4",title:"Top K Frequent Words",diff:"medium",links:["https://leetcode.com/problems/top-k-frequent-words/description/"]},
+    {id:"hp5",title:"K Closest Points to Origin",diff:"medium",links:["https://leetcode.com/problems/k-closest-points-to-origin/description/"]},
+    {id:"hp6",title:"Find K Closest Elements",diff:"medium",links:["https://leetcode.com/problems/find-k-closest-elements/description/"]},
+    {id:"hp7",title:"Kth Weakest Row in Matrix",diff:"easy",links:["https://leetcode.com/problems/the-k-weakest-rows-in-a-matrix/description/"]},
+    {id:"hp8",title:"Merge K Sorted Arrays",diff:"hard",links:["https://www.geeksforgeeks.org/problems/merge-k-sorted-arrays/1"]},
+    {id:"hp9",title:"Last Stone Weight",diff:"easy",links:["https://leetcode.com/problems/last-stone-weight/description/"]},
+    {id:"hp10",title:"CPU Task Scheduler",diff:"medium",links:["https://leetcode.com/problems/task-scheduler/description/"]},
+    {id:"hp11",title:"Reorganize String",diff:"medium",links:["https://leetcode.com/problems/reorganize-string/"]},
+    {id:"hp12",title:"Min Number of Refueling Stops",diff:"hard",links:["https://leetcode.com/problems/minimum-number-of-refueling-stops/description/"]},
+    {id:"hp13",title:"IPO",diff:"hard",links:["https://leetcode.com/problems/ipo/description/"]},
+    {id:"hp14",title:"Course Scheduler 3",diff:"hard",links:["https://leetcode.com/problems/course-schedule-iii/description/"]},
+    {id:"hp15",title:"Find Median in Data Stream",diff:"hard",links:["https://leetcode.com/problems/find-median-from-data-stream/description/"]},
+    {id:"hp16",title:"Sliding Window Median",diff:"hard",links:["https://leetcode.com/problems/sliding-window-median/description/"]},
+  ]},
+  { pattern:"Recursion & Backtracking", icon:"↩", problems:[
+    {id:"rb1",title:"Fibonacci",diff:"easy",links:["https://leetcode.com/problems/fibonacci-number/description/"]},
+    {id:"rb2",title:"Check if String is Palindrome",diff:"easy",links:["https://www.geeksforgeeks.org/problems/palindrome-string0817/1"]},
+    {id:"rb3",title:"Check if Array is Sorted",diff:"easy",links:["https://www.geeksforgeeks.org/problems/check-if-an-array-is-sorted0701/1"]},
+    {id:"rb4",title:"Sum of Digits of a Number",diff:"easy",links:["https://www.geeksforgeeks.org/problems/sum-of-digits1742/1"]},
+    {id:"rb5",title:"Remove Occurrences of a Character",diff:"easy",links:["https://www.geeksforgeeks.org/problems/remove-all-occurrences-of-a-character-in-a-string/1"]},
+    {id:"rb6",title:"Generate Parentheses",diff:"medium",links:["https://leetcode.com/problems/generate-parentheses/description/"]},
+    {id:"rb7",title:"Letter Combinations of Phone Number",diff:"medium",links:["https://leetcode.com/problems/letter-combinations-of-a-phone-number/description/"]},
+    {id:"rb8",title:"Permutations",diff:"medium",links:["https://leetcode.com/problems/permutations/description/"]},
+    {id:"rb9",title:"Combination Sum",diff:"medium",links:["https://leetcode.com/problems/combination-sum/description/"]},
+    {id:"rb10",title:"Palindrome Partitioning",diff:"medium",links:["https://leetcode.com/problems/palindrome-partitioning/description/"]},
+  ]},
+  { pattern:"Trees", icon:"⬡", problems:[
+    {id:"tr1",title:"Inorder Traversal",diff:"easy",links:["https://leetcode.com/problems/binary-tree-inorder-traversal/description/"]},
+    {id:"tr2",title:"Preorder Traversal",diff:"easy",links:["https://leetcode.com/problems/binary-tree-preorder-traversal/description/"]},
+    {id:"tr3",title:"Postorder Traversal",diff:"easy",links:["https://leetcode.com/problems/binary-tree-postorder-traversal/description/"]},
+    {id:"tr4",title:"Level Order Traversal",diff:"medium",links:["https://leetcode.com/problems/binary-tree-level-order-traversal/description/"]},
+    {id:"tr5",title:"ZigZag Level Order",diff:"medium",links:["https://leetcode.com/problems/binary-tree-zigzag-level-order-traversal/description/"]},
+    {id:"tr6",title:"Level Order II",diff:"medium",links:["https://leetcode.com/problems/binary-tree-level-order-traversal-ii/description/"]},
+    {id:"tr7",title:"Invert Tree",diff:"easy",links:["https://leetcode.com/problems/invert-binary-tree/description/"]},
+    {id:"tr8",title:"Symmetric Tree",diff:"easy",links:["https://leetcode.com/problems/symmetric-tree/description/"]},
+    {id:"tr9",title:"Same Tree",diff:"easy",links:["https://leetcode.com/problems/same-tree/description/"]},
+    {id:"tr10",title:"Subtree of Another Tree",diff:"easy",links:["https://leetcode.com/problems/subtree-of-another-tree/description/"]},
+    {id:"tr11",title:"Flip Equivalent Binary Trees",diff:"medium",links:["https://leetcode.com/problems/flip-equivalent-binary-trees/description/"]},
+    {id:"tr12",title:"LCA of Binary Tree",diff:"medium",links:["https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-tree/description/"]},
+    {id:"tr13",title:"Search in BST",diff:"easy",links:["https://leetcode.com/problems/search-in-a-binary-search-tree/"]},
+    {id:"tr14",title:"LCA of BST",diff:"medium",links:["https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/description/"]},
+    {id:"tr15",title:"LCA of Deepest Leaves",diff:"medium",links:["https://leetcode.com/problems/lowest-common-ancestor-of-deepest-leaves/description/"]},
+    {id:"tr16",title:"Two Sum IV (BST)",diff:"easy",links:["https://leetcode.com/problems/two-sum-iv-input-is-a-bst/description/"]},
+    {id:"tr17",title:"Kth Smallest in BST",diff:"medium",links:["https://leetcode.com/problems/kth-smallest-element-in-a-bst/description/"]},
+    {id:"tr18",title:"Minimum Depth of Binary Tree",diff:"easy",links:["https://leetcode.com/problems/minimum-depth-of-binary-tree/description/"]},
+    {id:"tr19",title:"Maximum Depth of Binary Tree",diff:"easy",links:["https://leetcode.com/problems/maximum-depth-of-binary-tree/description/"]},
+    {id:"tr20",title:"Balanced Binary Tree",diff:"easy",links:["https://leetcode.com/problems/balanced-binary-tree/description/"]},
+    {id:"tr21",title:"Diameter of Binary Tree",diff:"easy",links:["https://leetcode.com/problems/diameter-of-binary-tree/description/"]},
+    {id:"tr22",title:"Check Completeness of Binary Tree",diff:"medium",links:["https://leetcode.com/problems/check-completeness-of-a-binary-tree/description/"]},
+    {id:"tr23",title:"Validate BST",diff:"medium",links:["https://leetcode.com/problems/validate-binary-search-tree/description/"]},
+    {id:"tr24",title:"Recover BST",diff:"medium",links:["https://leetcode.com/problems/recover-binary-search-tree/description/"]},
+    {id:"tr25",title:"Path Sum",diff:"easy",links:["https://leetcode.com/problems/path-sum/description/"]},
+    {id:"tr26",title:"Path Sum II",diff:"medium",links:["https://leetcode.com/problems/path-sum-ii/"]},
+    {id:"tr27",title:"Sum of Root to Leaf Numbers",diff:"medium",links:["https://leetcode.com/problems/sum-root-to-leaf-numbers/description/"]},
+    {id:"tr28",title:"Maximum Path Sum",diff:"hard",links:["https://leetcode.com/problems/binary-tree-maximum-path-sum/description/"]},
+    {id:"tr29",title:"Construct Tree from Preorder & Inorder",diff:"medium",links:["https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/description/"]},
+    {id:"tr30",title:"Construct Tree from Postorder & Inorder",diff:"medium",links:["https://leetcode.com/problems/construct-binary-tree-from-inorder-and-postorder-traversal/description/"]},
+    {id:"tr31",title:"Sorted Array to BST",diff:"easy",links:["https://leetcode.com/problems/convert-sorted-array-to-binary-search-tree/description/"]},
+  ]},
+  { pattern:"Graphs", icon:"◎", problems:[
+    {id:"gr1",title:"Construct Adjacency List",diff:"easy",links:["https://www.geeksforgeeks.org/problems/print-adjacency-list-1587115620/1"]},
+    {id:"gr2",title:"Graph DFS",diff:"easy",links:["https://www.geeksforgeeks.org/problems/depth-first-traversal-for-a-graph/1"]},
+    {id:"gr3",title:"Graph BFS",diff:"easy",links:["https://www.geeksforgeeks.org/problems/bfs-traversal-of-graph/1"]},
+    {id:"gr4",title:"Number of Islands",diff:"medium",links:["https://leetcode.com/problems/number-of-islands/description/"]},
+    {id:"gr5",title:"Number of Provinces",diff:"medium",links:["https://leetcode.com/problems/number-of-provinces/description/"]},
+    {id:"gr6",title:"Rotten Oranges",diff:"medium",links:["https://leetcode.com/problems/rotting-oranges/"]},
+    {id:"gr7",title:"Cycle Detection in Undirected Graph",diff:"medium",links:["https://www.geeksforgeeks.org/problems/detect-cycle-in-an-undirected-graph/1"]},
+    {id:"gr8",title:"Cycle Detection in Directed Graph",diff:"medium",links:["https://www.geeksforgeeks.org/problems/detect-cycle-in-a-directed-graph/1"]},
+    {id:"gr9",title:"Topological Sort",diff:"medium",links:["https://www.geeksforgeeks.org/problems/topological-sort/1"]},
+    {id:"gr10",title:"Bipartite Graph / Graph Coloring",diff:"medium",links:["https://leetcode.com/problems/is-graph-bipartite/"]},
+    {id:"gr11",title:"Surrounded Regions",diff:"medium",links:["https://leetcode.com/problems/surrounded-regions/"]},
+    {id:"gr12",title:"Shortest Path in Non-Weighted Graph",diff:"medium",links:["https://www.geeksforgeeks.org/problems/shortest-path-in-undirected-graph-having-unit-distance/1"]},
+    {id:"gr13",title:"Dijkstra's Algorithm",diff:"medium",links:["https://www.geeksforgeeks.org/problems/implementing-dijkstra-set-1-adjacency-matrix/1"]},
+    {id:"gr14",title:"Network Delay",diff:"medium",links:["https://leetcode.com/problems/network-delay-time/"]},
+    {id:"gr15",title:"Path With Minimum Effort",diff:"medium",links:["https://leetcode.com/problems/path-with-minimum-effort/"]},
+    {id:"gr16",title:"Swim in Rising Water",diff:"hard",links:["https://leetcode.com/problems/swim-in-rising-water/"]},
+    {id:"gr17",title:"Bellman-Ford Algorithm",diff:"medium",links:["https://www.geeksforgeeks.org/problems/distance-from-the-source-bellman-ford-algorithm/1"]},
+    {id:"gr18",title:"Cheapest Path in K Stops",diff:"medium",links:["https://leetcode.com/problems/cheapest-flights-within-k-stops/description/"]},
+    {id:"gr19",title:"Prim's MST",diff:"hard",links:["https://www.geeksforgeeks.org/problems/minimum-spanning-tree/1"]},
+    {id:"gr20",title:"Word Ladder",diff:"hard",links:["https://leetcode.com/problems/word-ladder/"]},
+  ]},
+  { pattern:"Dynamic Programming", icon:"◈", problems:[
+    {id:"dp1",title:"Fibonacci",diff:"easy",links:["https://leetcode.com/problems/fibonacci-number/description/"]},
+    {id:"dp2",title:"Climbing Stairs",diff:"easy",links:["https://leetcode.com/problems/climbing-stairs/description/"]},
+    {id:"dp3",title:"House Robber",diff:"medium",links:["https://leetcode.com/problems/house-robber/"]},
+    {id:"dp4",title:"0/1 Knapsack",diff:"medium",links:["https://www.geeksforgeeks.org/problems/0-1-knapsack-problem0945/1"]},
+    {id:"dp5",title:"0/1 Knapsack Tabulation",diff:"medium",links:["https://www.geeksforgeeks.org/problems/0-1-knapsack-problem0945/1"]},
+    {id:"dp6",title:"Subset Sum",diff:"medium",links:["https://www.geeksforgeeks.org/problems/subset-sum-problem-1611555638/1"]},
+  ]},
+];
+
+const DIFF_COLOR = {easy:"#22c55e", medium:"#f59e0b", hard:"#ef4444"};
+const STORAGE_KEY = "dsa_progress_v1";
+
+let progress = {};
+let activePattern = null;
+let activeFilter = "all";
+let sidebarOpen = true;
+
+function load() {
+  try { progress = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch { progress = {}; }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+}
+
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  const s = document.getElementById("sidebar");
+  s.classList.toggle("collapsed", !sidebarOpen);
+  document.querySelector(".toggle-btn").textContent = sidebarOpen ? "←" : "→";
+  renderSidebar();
+}
+
+function totalSolved() { return Object.values(progress).filter(Boolean).length; }
+function totalProbs() { return DATA.reduce((a,p) => a + p.problems.length, 0); }
+
+function renderSidebar() {
+  const total = totalProbs();
+  const solved = totalSolved();
+  const pct = total > 0 ? Math.round(solved/total*100) : 0;
+  document.getElementById("pct").textContent = pct + "%";
+  document.getElementById("prog-fill").style.width = pct + "%";
+  document.getElementById("prog-counts").textContent = solved + " / " + total + " solved";
+
+  const nav = document.getElementById("pattern-nav");
+  let html = `<button class="pat-btn ${!activePattern?"active":""}" onclick="setPattern(null)">
+    <span class="pat-ico">⊞</span>
+    <span class="pat-name">All Problems</span>
+    <span class="pat-cnt">${solved}/${total}</span>
+  </button>`;
+
+  DATA.forEach(p => {
+    const s = p.problems.filter(q => progress[q.id]).length;
+    const t = p.problems.length;
+    const pct2 = t > 0 ? (s/t*100) : 0;
+    const isActive = activePattern === p.pattern;
+    html += `<button class="pat-btn ${isActive?"active":""}" onclick="setPattern('${p.pattern.replace(/'/g,"\\'")}')">
+      <span class="pat-ico">${p.icon}</span>
+      <span class="pat-name">${p.pattern}</span>
+      <span class="pat-cnt">${s}/${t}</span>
+      <div class="mini-bar"><div class="mini-fill" style="width:${pct2}%"></div></div>
+    </button>`;
+  });
+  nav.innerHTML = html;
+}
+
+function getLinkLabel(url, idx) {
+  if (url.includes("leetcode.com")) return idx === 0 ? "LeetCode" : "LC "+(idx+1);
+  if (url.includes("geeksforgeeks.org")) return "GFG";
+  return "Link";
+}
+
+function render() {
+  const search = document.getElementById("search-input").value.toLowerCase();
+
+  // Build problem list
+  let problems = activePattern
+    ? (DATA.find(p => p.pattern === activePattern)?.problems || []).map(q => ({...q, _pat: null}))
+    : DATA.flatMap(p => p.problems.map(q => ({...q, _pat: p.pattern})));
+
+  problems = problems.filter(q => {
+    if (activeFilter === "easy" || activeFilter === "medium" || activeFilter === "hard") return q.diff === activeFilter;
+    if (activeFilter === "todo") return !progress[q.id];
+    if (activeFilter === "done") return !!progress[q.id];
+    return true;
+  }).filter(q => !search || q.title.toLowerCase().includes(search));
+
+  document.getElementById("page-title").innerHTML =
+    (activePattern || "All Problems") + ` <span>· ${problems.length} problems</span>`;
+
+  // Filters
+  const filters = ["all","easy","medium","hard","todo","done"];
+  document.getElementById("filters").innerHTML = filters.map(f =>
+    `<button class="f-btn f-${f} ${activeFilter===f?"active":""}" onclick="setFilter('${f}')">${f[0].toUpperCase()+f.slice(1)}</button>`
+  ).join("");
+
+  // Problems
+  const list = document.getElementById("problems-list");
+  if (!problems.length) {
+    list.innerHTML = `<div class="empty"><span>◎</span><p>No problems match your filter.</p><button onclick="clearFilters()">Clear filters</button></div>`;
+    return;
+  }
+
+  list.innerHTML = problems.map((q, i) => {
+    const done = !!progress[q.id];
+    const links = q.links.map((l,li) =>
+      `<a class="lc-link" href="${l}" target="_blank" rel="noopener noreferrer">${getLinkLabel(l,li)} ↗</a>`
+    ).join("");
+    return `<div class="prob-row ${done?"done":""}">
+      <div class="prob-left">
+        <span class="row-num">${i+1}</span>
+        <button class="check-btn ${done?"checked":""}" onclick="toggle('${q.id}')">${done?"✓":""}</button>
+        <div class="prob-info">
+          <span class="prob-title ${done?"done-txt":""}">${q.title}</span>
+          ${q._pat ? `<span class="prob-pat">${q._pat}</span>` : ""}
+        </div>
+      </div>
+      <div class="prob-right">
+        <span class="diff" style="color:${DIFF_COLOR[q.diff]}">${q.diff[0].toUpperCase()+q.diff.slice(1)}</span>
+        <div class="links">${links}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function toggle(id) {
+  progress[id] = !progress[id];
+  save();
+  renderSidebar();
+  render();
+}
+
+function setPattern(pat) {
+  activePattern = pat;
+  renderSidebar();
+  render();
+}
+
+function setFilter(f) {
+  activeFilter = f;
+  render();
+}
+
+function clearFilters() {
+  activeFilter = "all";
+  document.getElementById("search-input").value = "";
+  render();
+}
+
+load();
+renderSidebar();
+render();
+</script>
+</body>
+</html>
